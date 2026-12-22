@@ -25,6 +25,7 @@ rewrite the property in simpler steps.
 ## Limits compared with VCS/Questa/Verdi
 - Simulation is 2-state: X and Z are not modelled, so assertions that rely on
   detecting X (for example `$isunknown`) do not behave as in a 4-state simulator.
-- Assertion pass/fail status is not shown in the waveform viewer.
-- There is no assertion debug view or assertion database; failures are reported
-  as messages in the simulation log.
+- There is no assertion database. To see every assertion as a PASS / FAIL / INACTIVE line in the waveform
+  together with its signals, and a table:
+  `svrun . -a -o` (UVM: `uvmrun . -t my_test -a -o`), see [COMMANDS.md](COMMANDS.md#short-commands-start-here). Failures
+  are also in the simulation log.
