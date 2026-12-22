@@ -18,6 +18,7 @@ Rules for all sections:
 | Yosys 0.33 | `yosys` | synthesis, cell count, schematics, FSM extraction |
 | Graphviz | `dot` | draws schematics and FSM diagrams (SVG) |
 | Surfer 0.7.0, GTKWave | `surfer`, `gtkwave` | waveforms (VCD, FST) |
+| Short commands | `vrun`, `svrun`, `uvmrun`, `flow` | compile, run, waveform, coverage with a few letters |
 | lcov | `genhtml` | HTML coverage report |
 | gvim | `gvim` | editor with Verilog/SystemVerilog colours |
 
@@ -33,6 +34,45 @@ Rules for all sections:
     echo $UVM_HOME               # /opt/eda/open_ver_flow/uvm-2020.3.1-vlt-656f20d-patched/src
 
 ---
+
+## Short commands (start here)
+
+**Files without a Makefile:**
+
+| You want | Verilog `.v` | SystemVerilog `.sv` | UVM |
+|---|---|---|---|
+| Compile + simulate | `vrun .` | `svrun .` | `uvmrun . -t my_test` |
+| Another test or seed, no compile | `vrun . -s +N=5` | `svrun . -s --seed 5` | `uvmrun . -s -t my_test2` |
+| Compile only | `vrun . -c` | `svrun . -c` | `uvmrun . -c` |
+| Waveform, and open it | `vrun . -w -o` | `svrun . -w -o` | `uvmrun . -t my_test -w -o` |
+| Coverage, and open the page | – | `svrun . -C -o` | `uvmrun . -t my_test -C -o` |
+| Lint | `vrun . -l` | `svrun . -l` | `uvmrun . -l` |
+| More or fewer UVM messages | – | – | `-v HIGH`, `-v LOW` |
+
+- `.` = all `.v`/`.sv` files of this folder; interfaces and packages are compiled first. Or name the files:
+  `svrun my_if.sv my_pkg.sv top.sv`. A file list works too: `svrun -f files.f`.
+- Nothing changed since the last compile? Then it is not compiled again. If you use `-s` after an edit, the command
+  says that the **old** program runs.
+- `-w` needs no `$dumpfile` in your code. `-w` and `-C` have their own build: use the same letters again with `-s`.
+- The last line is always `RESULT: ...`; the exit code is 0 only if the run was good.
+- `svrun` cannot compile in a folder with a space in its name (GNU make); it says so.
+- All options: `vrun --help`, `svrun --help`, `uvmrun --help`.
+
+**A project with a Makefile:** In the project folder or its `sim` folder. `flow` reads the Makefile and calls `make` for you:
+
+| Command | Does |
+|---|---|
+| `flow` | show the tests of this project and what you can do |
+| `flow run` / `flow run my_test` | compile what changed, run one test (`--seed 5`, `-v HIGH`) |
+| `flow wave my_test` | the same with a waveform, and open it |
+| `flow all` | all tests, PASS / FAIL |
+| `flow cov`, then `flow open` | all tests with coverage and the report; open the page |
+| `flow lint`, `flow synth`, `flow clean` | as `make lint`, `make synth`, `make clean` |
+
+- `flow run -n` only shows the `make` command. A wrong test name is an error, and the tests are listed.
+- Lab Makefiles with `run_test`, `run_test1`, ... work too: `flow run 2` is the second test.
+
+Sections 2 to 5 show the full commands behind them.
 
 ## 2. Verilog files (`.v`): Icarus Verilog
 
@@ -178,6 +218,20 @@ A UVM test passes when the log shows `UVM_ERROR :    0`, `UVM_FATAL :    0` and 
 
 ---
 
+### UVM with the Makefile: three stages
+
+**UVM Makefiles work in three stages**, each with its own build folder, so you only wait for what you use:
+
+| Stage | When | Command |
+|---|---|---|
+| 1. Compile + simulate | every day, every edit | `make run TEST=<name>` / `make regress` |
+| 2. Waveform | when you want to look at signals | `make run TEST=<name> SEED=<same seed> WAVES=1`, then `make waves TEST=<name>` |
+| 3. Coverage | at the end | `make cov` (builds with coverage, runs all `TESTS`, prints the report), `make covhtml` |
+
+The quick build (`uvm_fast`) compiles the UVM library once per PC (the installer offers to do it) and then only your own
+classes. `make run FAST=0` uses the plain Verilator build instead. The same seed gives other random values with
+`FAST=0`, because the quick build solves simple constraints itself. More: [uvm_fast/README.md](../uvm_fast/README.md).
+
 ## 5. Projects with a Makefile (recommended for more than a few files)
 
 Copy a template into your project's `sim/` folder, edit the `EDIT HERE` block, then `make help`.
@@ -196,7 +250,8 @@ Copy a template into your project's `sim/` folder, edit the `EDIT HERE` block, t
 | Run one test | `make run TEST=<name>` (options `SEED=5 WAVES=1 WAVE_FMT=fst PLUSARGS="+N=500"`; UVM also `VERBOSITY=UVM_HIGH`) | `make TC1` (`WAVES=1` for waves) |
 | Run all tests | `make regress` (prints `REGRESSION PASSED`/`FAILED`) | `make regress` |
 | Coverage report (text) | `make cov` -> `cov_report.txt`, `cov_annot/`, `cov_covergroup/` | `make covtxt` |
-| Coverage report (HTML) | `make covhtml`, then `make covopen` | `make covhtml` |
+| Coverage report (HTML: covergroups → coverpoints → bins HIT/MISS, code per line) | `make covhtml`, then `make covopen` | `make covhtml` |
+| Only what is not covered | `make cov_miss` | – |
 | Waveform | `make waves TEST=<name>` (Surfer), `make gtkwave TEST=<name>` | `gtkwave waves.vcd` |
 | Synthesis | `make synth` -> `synth.log` | - |
 | Delete generated files | `make clean` (only files the Makefile made) | `make clean` |

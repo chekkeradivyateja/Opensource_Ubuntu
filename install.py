@@ -4,7 +4,7 @@
 Usage: python3 install.py [--check | --uninstall | --uvm-test]
   (no option)  check, install, self-test
   --check      only check the machine and the packages; changes nothing
-  --uvm-test   also compile and run a small UVM test (about 4 min, 3 GB RAM)
+  --uvm-test   also compile and run UVM tests, with and without the quick build (5 to 10 min, 3 GB RAM)
   --uninstall  remove the installed tools and the ~/.bashrc block
 """
 import argparse, getpass, grp, hashlib, os, platform, shutil, subprocess, sys
@@ -19,6 +19,9 @@ VERILATOR = DEST / "verilator-5.054"
 UVM = DEST / "uvm-2020.3.1-vlt-656f20d-patched"
 SURFER = DEST / "surfer-0.7.0"
 ICARUS = DEST / "iverilog-13.0"
+UVM_FAST = DEST / "uvm_fast"  # quick UVM build; the uvm Makefile template finds it next to the UVM library
+OVF_COV = DEST / "ovf_cov"    # coverage report page; on PATH, and next to the UVM library for the uvm template
+FLOW_TOOLS = DEST / "flow_tools"  # the short commands vrun, svrun, uvmrun and flow; on PATH
 ARCHIVES = {  # archive -> folder it creates
     "verilator-5.054-ubuntu24.04-x86_64.tar.gz": VERILATOR,
     "uvm-2020.3.1-vlt-656f20d-patched.tar.gz": UVM,
@@ -27,7 +30,7 @@ ARCHIVES = {  # archive -> folder it creates
 }
 APT = ["yosys", "z3", "lcov", "gtkwave", "g++", "make", "perl", "python3",
        "ccache", "zlib1g-dev", "liblz4-dev", "graphviz", "vim-gtk3"]
-TOOL_PATH = f"{VERILATOR}/bin:{ICARUS}/bin:{SURFER}"
+TOOL_PATH = f"{VERILATOR}/bin:{ICARUS}/bin:{SURFER}:{OVF_COV}:{FLOW_TOOLS}"
 BASHRC = Path.home() / ".bashrc"
 BEGIN, END = "# >>> open_ver_flow >>>", "# <<< open_ver_flow <<<"
 ENV = {
@@ -281,11 +284,61 @@ def install():
             with tarfile.open(PKG / name) as t:
                 t.extractall(DEST, filter="data")
         marker.write_text(digest)
+    install_uvm_fast()
+    install_scripts(OVF_COV)     # without it the Makefiles use the plain Verilator reports
+    install_scripts(FLOW_TOOLS)
     block = "\n".join([BEGIN, f"export VERILATOR_ROOT={ENV['VERILATOR_ROOT']}",
                        f"export UVM_HOME={ENV['UVM_HOME']}",
                        f"export PATH={TOOL_PATH}:$PATH", END])
     write_bashrc(strip_block(BASHRC.read_text() if BASHRC.exists() else "") + "\n" + block + "\n")
     log(f"== environment written to {BASHRC} (open a new terminal to use it)")
+
+
+def install_scripts(folder):
+    """Copy a folder of scripts from this repository to the folder of the same name in DEST."""
+    files = sorted(f for f in (ROOT / folder.name).rglob("*") if f.is_file() and "__pycache__" not in f.parts)
+    marker = folder / ".installed"
+    digest = hashlib.sha256(b"".join(f.read_bytes() for f in files)).hexdigest()
+    if marker.exists() and marker.read_text() == digest:
+        log(f"==  {folder.name}: already installed")
+        return
+    log(f"== copying {folder.name}")
+    if not safe_rmtree(folder, DEST):
+        sys.exit(f"FAIL  {folder} is not a normal folder inside {DEST}; nothing was deleted. Check it, then run again.")
+    shutil.copytree(ROOT / folder.name, folder, ignore=shutil.ignore_patterns("__pycache__"))
+    for f in folder.iterdir():
+        if f.is_file() and f.suffix in ("", ".py", ".sh"):
+            f.chmod(0o755)
+    marker.write_text(digest)
+
+
+def install_uvm_fast():
+    """Copy uvm_fast/ and compile the UVM library with it, so that UVM projects do not have to."""
+    files = sorted(f for f in (ROOT / "uvm_fast").rglob("*") if f.is_file() and "__pycache__" not in f.parts)
+    marker, ready = UVM_FAST / ".installed", UVM_FAST / "shared" / ".ready"
+    digest = hashlib.sha256(b"".join(f.read_bytes() for f in files)).hexdigest()
+    if marker.exists() and marker.read_text() == digest:
+        log(f"==  {UVM_FAST.name}: already installed")
+    else:
+        log(f"== copying {UVM_FAST.name}")
+        if not safe_rmtree(UVM_FAST, DEST):
+            sys.exit(f"FAIL  {UVM_FAST} is not a normal folder inside {DEST}; nothing was deleted. Check it, then run again.")
+        shutil.copytree(ROOT / "uvm_fast", UVM_FAST, ignore=shutil.ignore_patterns("__pycache__"))
+        marker.write_text(digest)
+    if ready.exists():
+        return
+    log("== The UVM library can be compiled now, once for this PC (3 to 15 minutes, about 1.2 GB of RAM).")
+    log("   If you answer n, the first UVM project does it (3 to 5 minutes).")
+    if ask("Compile it now? [Y/n] ") not in ("", "y", "yes"):
+        return
+    log("== compiling the UVM library ...")
+    code, out = run([sys.executable, str(UVM_FAST / "uvmfast.py"), "--prepare", "--export", str(ready.parent)],
+                    env={**os.environ, **ENV}, timeout=3600)
+    if code == 0:
+        ready.write_text("")
+        log(f"==  UVM library is ready in {ready.parent}")
+    else:
+        log(f"==  it was not finished; the first UVM project will do it (details: {LOG})")
 
 
 def strip_block(text):
@@ -356,6 +409,8 @@ def selftest(uvm):
                       "&& dot -Tsvg cnt4.dot -o cnt4.svg && test -s cnt4.svg"], d, None),
         ("gvim (GTK3 window support)", ["gvim", "--version"], d, "GTK3 GUI"),
     ]
+    env.update(FLOW_REPO=str(ROOT), UVM="1" if uvm else "")
+    tests += [("Short commands (vrun, svrun, uvmrun, flow)", ["python3", str(FLOW_TOOLS / "test_flow_tool.py")], tmp, None)]
     if uvm:
         (tmp / "uvm").mkdir()
         (tmp / "uvm" / "tb.sv").write_text(UVM_TB)
@@ -365,6 +420,17 @@ def selftest(uvm):
                              "--top-module", "tb", f"+incdir+{u}", f"{u}/uvm_pkg.sv", "tb.sv",
                              f"{u}/dpi/uvm_dpi.cc"], tmp / "uvm", None),
             ("UVM run", ["./obj_dir/Vtb", "+UVM_TESTNAME=smoke_test"], tmp / "uvm", "UVM_FATAL :    0"),
+        ]
+        fast = tmp / "uvm_project"
+        shutil.copytree(ROOT / "examples" / "uvm_project", fast)
+        tests += [
+            ("UVM quick build: compile + simulate", ["make", "regress"], fast / "sim", "REGRESSION PASSED"),
+            ("UVM quick build: waveform", ["sh", "-c", "make run TEST=alu_random_test WAVES=1 && test -s waves_alu_random_test.vcd"],
+             fast / "sim", "alu_random_test: PASS"),
+            ("UVM quick build: coverage", ["make", "cov"], fast / "sim", "covergroup : 100.0%"),
+            ("UVM quick build: random constraints",
+             ["sh", "-c", f"python3 {UVM_FAST}/uvmfast.py --top rand_check --out obj_rand --vpi --timescale 1ns/1ps "
+                          f"{UVM_FAST}/test/rand_check.sv {u}/dpi/uvm_dpi.cc && ./obj_rand/Vrand_check"], tmp / "uvm", "PASSED"),
         ]
     log("== self-test")
     ok = True
@@ -390,7 +456,7 @@ def selftest(uvm):
 
 def uninstall():
     """Remove only the tool folders this installer created (ARCHIVES) and its ~/.bashrc block."""
-    for folder in ARCHIVES.values():
+    for folder in [*ARCHIVES.values(), UVM_FAST, OVF_COV, FLOW_TOOLS]:
         if folder.exists():
             log(f"   removing {folder}" if safe_rmtree(folder, DEST) else f"   kept {folder}")
     if DEST.exists() and not any(DEST.iterdir()):

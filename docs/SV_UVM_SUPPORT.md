@@ -303,7 +303,8 @@ Tested and working:
 No UVM feature in this list needed a rewrite. Things to know:
 - Compile the UVM library with `--vpi`, `$UVM_HOME/dpi/uvm_dpi.cc`, `-Wno-lint -Wno-style` and
   `--timescale 1ns/1ps` (the library has no `` `timescale ``). See USER_GUIDE section 8.
-- A full build takes about 2-4 minutes and up to about 3 GB RAM; ccache makes later builds faster.
+- A full build with plain Verilator takes about 2-4 minutes and up to about 3 GB RAM. The UVM Makefile uses the quick build
+  (`uvm_fast/`), which compiles the UVM library only once per PC.
 - `uvm_config_db::set(this, "*", ...)` reaches only the children of `this`; use `""` for the component itself (standard UVM rule, same in every simulator).
 - The SystemVerilog differences in sections 2-3 (2-state values, SVA limits) apply inside UVM too.
 

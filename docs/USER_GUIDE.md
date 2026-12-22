@@ -307,6 +307,18 @@ analysis ports, `uvm_subscriber` with a covergroup, objections, `report_phase`.
 
 ---
 
+**With the Makefile** (section 10) you do not type the commands above. **UVM Makefiles work in three stages**, each with its own build folder, so you only wait for what you use:
+
+| Stage | When | Command |
+|---|---|---|
+| 1. Compile + simulate | every day, every edit | `make run TEST=<name>` / `make regress` |
+| 2. Waveform | when you want to look at signals | `make run TEST=<name> SEED=<same seed> WAVES=1`, then `make waves TEST=<name>` |
+| 3. Coverage | at the end | `make cov` (builds with coverage, runs all `TESTS`, prints the report), `make covhtml` |
+
+The quick build (`uvm_fast`) compiles the UVM library once per PC (the installer offers to do it) and then only your own
+classes. `make run FAST=0` uses the plain Verilator build instead. The same seed gives other random values with
+`FAST=0`, because the quick build solves simple constraints itself. More: [uvm_fast/README.md](../uvm_fast/README.md).
+
 ## 9. Synthesis check with Yosys
 
 Checks that the design is synthesizable and shows the cell count:
@@ -360,7 +372,8 @@ Rules the templates expect from your testbench:
   expression, covergroup and cover-property numbers, but there is no UCDB/VDB database
   and no GUI coverage browser. The HTML report (lcov) shows line coverage only.
 - `get_coverage()` works only on a whole covergroup (section 6).
-- UVM: the Verilator fork of UVM 2020.3.1 with two patches; compile takes minutes, not seconds.
+- UVM: the Verilator fork of UVM 2020.3.1 with two patches; a compile takes seconds to about a minute with the quick build,
+  minutes with the plain build.
 - Full list of supported and unsupported SystemVerilog/UVM constructs, with tested rewrites:
   [SV_UVM_SUPPORT.md](SV_UVM_SUPPORT.md).
 
@@ -376,6 +389,6 @@ Rules the templates expect from your testbench:
 | simulation stops at the first assertion failure | intended; use `+verilator+error+limit+<n>` to continue |
 | coverage numbers look low | remove `verilated_std.sv` from the coverage file (section 5) |
 | `xkbcommon: ERROR ... Compose` when starting Surfer | harmless; or start with `LANG=C.UTF-8 surfer waves.vcd` |
-| UVM build killed / machine freezes | not enough RAM: close other programs, keep `JOBS=1` |
+| UVM build killed / machine freezes | not enough RAM: close other programs, use `JOBS=1`; do not use `FAST=0` |
 
 Report other problems as a GitHub Issue with the full log.

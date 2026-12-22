@@ -5,7 +5,7 @@ repository folder as your normal user, **not** with sudo:
 
     cd ~/Opensource_Ubuntu
     python3 install.py              # check, install, self-test
-    python3 install.py --uvm-test   # same + compile and run a UVM test (about 4 minutes more)
+    python3 install.py --uvm-test   # same + compile and run UVM tests (5 to 10 minutes more)
     python3 install.py --check      # only check the machine; changes nothing
     python3 install.py --uninstall  # remove the installed tools and the ~/.bashrc block
 

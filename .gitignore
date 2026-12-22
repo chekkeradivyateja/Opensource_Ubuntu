@@ -10,3 +10,8 @@ cov_html/
 coverage.info
 cov_summary.txt
 __pycache__/
+
+# compiled UVM library (goes into the release bundle, not into git)
+uvm_fast/shared/
+cov_details.txt
+obj_fast/

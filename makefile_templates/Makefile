@@ -27,6 +27,9 @@ ifeq ($(WAVES),1)
 VFLAGS += -DDUMP_WAVES
 endif
 
+# coverage report page (ovf_cov.py on PATH: opt/ovf_cov of the OSS Flow); without it, or with OVF=: plain reports
+OVF ?= $(patsubst %/ovf_cov.py,%,$(shell command -v ovf_cov.py 2>/dev/null))
+
 .PHONY: help check lint build regress covtxt covhtml clean
 
 help:
@@ -38,7 +41,7 @@ help:
 	@echo "  make TC1 WAVES=1    same, and write waves.vcd"
 	@echo "  make regress        run all tests in TESTS, print REGRESSION PASSED/FAILED"
 	@echo "  make covtxt         merged coverage summary -> cov_summary.txt, cov_annot/"
-	@echo "  make covhtml        HTML line-coverage report -> cov_html/index.html"
+	@echo "  make covhtml        HTML report (covergroups, bins, code)  -> cov_html/index.html"
 	@echo "  make clean          delete only generated files (obj_dir, TC*.log, TC*_cov.dat, cov_*, waves.vcd)"
 	@echo "Current settings: TOP=$(TOP) TESTS=\"$(TESTS)\""
 
@@ -68,10 +71,16 @@ regress:
 covtxt:
 	verilator_coverage --write coverage.dat *_cov.dat
 	verilator_coverage --annotate cov_annot coverage.dat | tee cov_summary.txt
+	$(if $(OVF),@python3 "$(OVF)/ovf_cov.py" report --only summary,functional,cover --logs . '*_cov.dat')
 
 covhtml: covtxt
+ifneq ($(OVF),)
+	@python3 "$(OVF)/ovf_cov.py" html --logs . -o cov_html '*_cov.dat'
+	@echo "HTML report: cov_html/index.html"
+else
 	verilator_coverage --write-info coverage.info coverage.dat
 	genhtml coverage.info --output-directory cov_html
+endif
 
 # Deletes only files this Makefile creates. Your own *.dat/*.hex/*.log files are kept.
 clean:

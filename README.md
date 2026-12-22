@@ -21,7 +21,8 @@ on Ubuntu, with one installer.
 | z3 | 4.8.12 | constraint solver used by `randomize()` | apt |
 | g++ | 13.2 | compiles the C++ model that Verilator generates | apt |
 | make | 4.3 | runs the Makefiles | apt |
-| ccache | 4.9.1 | caches compiled files, so rebuilds (especially UVM) are fast | apt |
+| uvm_fast | this repository | quick UVM build: the UVM library is compiled once per PC, then only your own classes ([uvm_fast/README.md](uvm_fast/README.md)) | `uvm_fast/` |
+| ccache | 4.9.1 | caches compiled files for SystemVerilog and plain UVM builds | apt |
 | zlib1g-dev, liblz4-dev | Ubuntu 24.04 versions | libraries needed for FST waveforms | apt |
 | python3, perl | 3.12, 5.38 | used by Verilator and the installer (already part of Ubuntu) | apt |
 
@@ -30,7 +31,7 @@ updates may raise them slightly. Licenses: see `licenses/`.
 
 ## Requirements
 - Ubuntu 24.04 LTS (any 24.04.x), x86-64. Ubuntu 22.04 is not supported (the tools need glibc 2.38 or newer); the installer offers to upgrade.
-- RAM: 8 GB recommended (a UVM compile needs about 3 GB), 4 GB minimum.
+- RAM: 8 GB recommended (a UVM compile needs about 1 GB with the quick build, 3 GB with the plain build), 4 GB minimum.
 - Disk: 3 GB free. Internet for the apt packages. A user with sudo rights.
 
 ## Install (step by step)
@@ -62,10 +63,14 @@ Never use `rm -rf` with `~`: one extra space (`rm -rf ~/ folder`) deletes your w
         cd ~/Opensource_Ubuntu/examples/sv_project/sim && make regress    # REGRESSION PASSED
 
 Installer options: `python3 install.py --check` (only check, changes nothing),
-`--uvm-test` (also compile and run a UVM test, about 4 minutes more), `--uninstall`.
+`--uvm-test` (also compile and run UVM tests, 5 to 10 minutes more), `--uninstall`.
 The installer writes `install.log` in the repository folder.
 
 ## How to use the tools
+Short commands: `vrun .` (Verilog), `svrun .` (SystemVerilog), `uvmrun . -t my_test` (UVM) compile and run the files of
+a folder; add `-w -o` for the waveform, `-C -o` for coverage. In a project with a Makefile: `flow`, `flow run`,
+`flow all`, `flow cov`. Details: [docs/COMMANDS.md](docs/COMMANDS.md#short-commands-start-here).
+
 - **[docs/COMMANDS.md](docs/COMMANDS.md)**: every command on one page: Verilog (`.v`) with Icarus,
   SystemVerilog (`.sv`) and UVM with Verilator, compile, simulation, waveforms, coverage, synthesis,
   schematics, FSM diagram, Makefile targets.
@@ -82,6 +87,7 @@ The installer writes `install.log` in the repository folder.
 | Verilator 5.054: FST waveforms, UVM | FST tested on 2026-11-19; UVM: examples/uvm_project and a UVM feature test on 2026-11-20; one machine |
 | Installer (install.py) | install on one Ubuntu 24.04.5 machine: self-test 8/8 PASS incl. UVM (2026-11-19); fresh-machine install not tested yet |
 | Makefile template (simple, examples/counter) | tested on 2026-11-20 with Verilator 5.054, one machine |
+| Quick UVM build (uvm_fast) and the three-stage UVM Makefile | tested on Windows on 2026-12-21; **not tested on Ubuntu yet** |
 | Makefile templates sv/ and uvm/ with examples/sv_project and uvm_project | all targets incl. failure detection tested on 2026-11-20 with Verilator 5.054, one machine |
 | docs/USER_GUIDE.md commands | all run on 2026-11-20 with Verilator 5.054, one machine |
 | Icarus Verilog 13.0, Graphviz, gvim (packages/scripts/test_new_tools.sh) | tested on 2026-11-27 on one Ubuntu 24.04 machine: 30 of 31 checks passed, the 1 FAIL was a wrong check in the test (fixed); `install.py` with these tools: ALL PASSED on the same machine (not a fresh machine) |
@@ -92,6 +98,7 @@ The installer writes `install.log` in the repository folder.
 - installer/  installer notes
 - packages/  prebuilt Verilator 5.054, patched UVM library, Surfer v0.7.0, Icarus Verilog 13.0;
   `packages/scripts/` maintainer build/test scripts
+- uvm_fast/  quick UVM build used by the UVM Makefile (one Python script, changed UVM files, a small constraint solver)
 - makefile_templates/  `sv/Makefile` (SystemVerilog project), `uvm/Makefile` (UVM project), `Makefile` (simple, used by examples/counter)
 - examples/  `counter` (smallest example), `seq_det` (Verilog design), `sv_project` (SVA, covergroups, constrained random), `uvm_project` (UVM)
 - docs/  user guide, SV/UVM support guide with its tests, assertions, coverage, status report
