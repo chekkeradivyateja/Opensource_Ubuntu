@@ -27,5 +27,5 @@ rewrite the property in simpler steps.
   detecting X (for example `$isunknown`) do not behave as in a 4-state simulator.
 - There is no assertion database. To see every assertion as a PASS / FAIL / INACTIVE line in the waveform
   together with its signals, and a table:
-  `svrun . -a -o` (UVM: `uvmrun . -t my_test -a -o`), see [COMMANDS.md](COMMANDS.md#short-commands-start-here). Failures
+  `svrun . -a -o` (UVM: `uvmrun . -t my_test -a -o`; a project with a Makefile: `flow assert`), see [COMMANDS.md](COMMANDS.md#short-commands-start-here). Failures
   are also in the simulation log.
